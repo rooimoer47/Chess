@@ -18,7 +18,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <!-- A property rather than inline so `mvn versions:update-properties` can
              update it: the versions plugin rewrites plugin versions only through properties. -->
         <sonar-maven-plugin.version>4.0.1.6619</sonar-maven-plugin.version>
