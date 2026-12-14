@@ -13,3 +13,4 @@
 /.sonar-token
 /.sonar-report/
 /sonarqube-backup-*
+/tournament-results/

@@ -1,0 +1,26 @@
+# Layered on docker-compose.local.yml by ./tournament.sh, under its own compose
+# project, so a bot tournament gets a throwaway database and never touches the
+# local dev stack's data, ports or logs.
+#
+#   docker compose -p chess-tournament \
+#     -f docker-compose.local.yml -f docker-compose.tournament.yml up -d db chess
+services:
+  db:
+    # Only the app containers talk to it, over the compose network.
+    ports: !reset []
+
+  chess:
+    # Each instance gets a free localhost port (docker compose port finds it),
+    # so several can run side by side and next to the dev stack on 8080.
+    ports: !override
+      - "127.0.0.1::8080"
+    environment:
+      # Every tournament game would otherwise be queued for a Stockfish review
+      # and LLM commentary.
+      CHESS_ANALYSIS_WORKER_ENABLED: "false"
+      CHESS_COMMENTARY_ENABLED: "false"
+    # Not the repo's ./logs: instances would truncate and interleave the dev
+    # stack's chess.log.
+    volumes: !reset []
+    tmpfs:
+      - /logs:uid=${DOCKER_UID:-1000},gid=${DOCKER_GID:-1000}
