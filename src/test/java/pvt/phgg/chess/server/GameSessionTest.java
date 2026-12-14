@@ -206,6 +206,32 @@ class GameSessionTest {
         return false;
     }
 
+    // --- Bot draw offers ---
+
+    @Test
+    void minimaxBotsNeverOfferDraws() throws Exception {
+        for (String bot : List.of("alan", "barbara", "claude")) {
+            assertEquals(0, drawOffersIn500Turns(bot), bot + " should never offer a draw");
+        }
+    }
+
+    @Test
+    void randomBotOffersDraws() throws Exception {
+        // 5% a turn: the chance of no offer in 500 turns is about 1 in 10^11.
+        assertTrue(drawOffersIn500Turns("random") > 0, "random bot should offer draws");
+    }
+
+    private long drawOffersIn500Turns(String bot) throws Exception {
+        GameSession botGame = new GameSession(objectMapper);
+        FakeWebSocketSession ws = new FakeWebSocketSession("human");
+        botGame.join(ws, "alice");
+        botGame.joinBot(bot);
+        for (int i = 0; i < 500; i++) {
+            botGame.maybeBotDrawOffer();
+        }
+        return ws.messages.stream().filter(m -> m.getPayload().contains("DRAW_OFFERED")).count();
+    }
+
     // --- Minimal WebSocketSession stub ---
 
     static class FakeWebSocketSession implements WebSocketSession {

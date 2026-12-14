@@ -8,7 +8,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Stage 2: build the Spring Boot jar
-FROM maven:3.9-eclipse-temurin-21-alpine AS backend
+FROM maven:3.9-eclipse-temurin-25-alpine AS backend
 WORKDIR /app
 COPY pom.xml ./
 # Download dependencies as a separate layer so they are cached on source-only changes
@@ -31,7 +31,7 @@ RUN wget -qO /tmp/stockfish.tar.gz "$STOCKFISH_URL" \
 
 # Stage 4: runtime image. Ubuntu-based rather than Alpine because the official
 # Stockfish binary links against glibc, and Alpine's musl cannot load it.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=backend /app/target/*.jar app.jar
 COPY --from=stockfish /stockfish /usr/local/bin/stockfish

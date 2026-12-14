@@ -73,6 +73,11 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
                 sessionManager.startGame(session);
             }
             session.broadcastBoardState();
+            // A bot playing white has to open the game: otherwise it only moves in reply to a
+            // move, and a player who chose black would wait forever.
+            if (session.isBotTurn() && session.makeBotMove()) {
+                session.broadcastBoardState();
+            }
         }
     }
 

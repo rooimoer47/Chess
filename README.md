@@ -17,7 +17,7 @@ Live at **[chessnuts.eu](https://chessnuts.eu)**.
 
 | Layer | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot, Spring Data JDBC |
+| Backend | Java 25, Spring Boot, Spring Data JDBC |
 | Frontend | TypeScript, React, Vite |
 | Database | PostgreSQL 17 |
 | Container | Docker, Docker Compose |
@@ -63,7 +63,7 @@ A pgAdmin instance is also available at **http://localhost:5050**
 
 ### Option B — Dev mode (hot reload)
 
-Requires: Java 21, Maven, Node 18+, a running PostgreSQL instance
+Requires: Java 25, Maven, Node 18+, a running PostgreSQL instance
 
 #### 1. Start the database
 

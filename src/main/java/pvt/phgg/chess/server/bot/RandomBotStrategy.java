@@ -12,6 +12,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public class RandomBotStrategy implements BotStrategy {
 
     @Override
+    public boolean offersDraws() {
+        return true;
+    }
+
+    @Override
     @SuppressWarnings("java:S2245") // ThreadLocalRandom is fine for non-security game logic
     public Position[] chooseMove(GameEngine engine, boolean isWhite) {
         List<Position[]> allMoves = new ArrayList<>();
