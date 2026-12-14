@@ -265,7 +265,7 @@ public class GameSession {
 
     @SuppressWarnings("java:S2245") // ThreadLocalRandom is fine for non-security game logic
     public synchronized void maybeBotDrawOffer() throws IOException {
-        if (!botEnabled) return;
+        if (!botEnabled || !botStrategy.offersDraws()) return;
         if (ThreadLocalRandom.current().nextDouble() < 0.05) {
             WebSocketSession humanSession = botIsWhite ? blackSession : whiteSession;
             sendTo(humanSession, ServerMessage.drawOffered());
