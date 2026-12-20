@@ -8,9 +8,9 @@ interface StoredMove { fromRow: number; fromCol: number; toRow: number; toCol: n
 
 /**
  * Plays 1.e4 against the Random bot, waits for its reply, resigns, and opens the replay.
- * Returns the game id and the bot's reply as squares.
+ * Returns the player, the game id and the bot's reply as squares.
  */
-async function playShortGameAndOpenReplay(page: Page): Promise<{ gameId: string; reply: { from: string; to: string } }> {
+async function playShortGameAndOpenReplay(page: Page): Promise<{ username: string; gameId: string; reply: { from: string; to: string } }> {
   const username = uniqueUsername('review');
   await registerViaApi(page, username);
   await page.goto('/');
@@ -33,7 +33,7 @@ async function playShortGameAndOpenReplay(page: Page): Promise<{ gameId: string;
 
   const moves = await (await page.request.get(`/api/games/${gameId}/moves`)).json() as StoredMove[];
   const bot = moves[1];
-  return { gameId, reply: { from: square(bot.fromRow, bot.fromCol), to: square(bot.toRow, bot.toCol) } };
+  return { username, gameId, reply: { from: square(bot.fromRow, bot.fromCol), to: square(bot.toRow, bot.toCol) } };
 }
 
 /**
@@ -68,6 +68,19 @@ test('a replay is only visible to the players of the game', async ({ page }) => 
   await expect(page.getByText('Failed to load game')).toBeVisible();
   expect((await page.request.get(`/api/games/${gameId}/moves`)).status()).toBe(404);
   expect((await page.request.get(`/api/games/${gameId}/analysis`)).status()).toBe(404);
+});
+
+test('a replay uses the player\'s board theme', async ({ page }) => {
+  const { username } = await playShortGameAndOpenReplay(page);
+  const res = await page.request.put(`/api/users/${encodeURIComponent(username)}/preferences`, {
+    data: { theme: 'classic', colorPreference: 'WHITE', boardTheme: 'walnut' },
+  });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+
+  // Walnut: dark #7b4f2e, light #f2d9b0 (see BOARD_COLORS).
+  await expect(page.getByTestId('square-a1')).toHaveCSS('background-color', 'rgb(123, 79, 46)');
+  await expect(page.getByTestId('square-h1')).toHaveCSS('background-color', 'rgb(242, 217, 176)');
 });
 
 test('a review shows labels, arrows and the engine move', async ({ page }) => {

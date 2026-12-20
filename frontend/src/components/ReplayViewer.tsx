@@ -5,7 +5,7 @@ import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { ReviewArrows, type Arrow } from './ReviewArrows';
 import { ReviewPanel } from './ReviewPanel';
-import type { BoardTheme } from './ThemePicker';
+import type { BoardTheme, Theme } from './ThemePicker';
 import type { BoardSnapshot, Color, GameAnalysis } from '../types';
 import { BEST_COLOR, CLASSIFICATION_COLOR } from '../review';
 import { errorMessage } from '../errors';
@@ -15,7 +15,7 @@ const ANALYSIS_POLL_MS = 3000;
 // The server only reviews games with at least one move by each side.
 const MIN_PLIES_TO_ANALYSE = 2;
 
-export function ReplayViewer() {
+export function ReplayViewer({ theme, boardTheme }: Readonly<{ theme: Theme; boardTheme: BoardTheme }>) {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
   const [snapshots, setSnapshots] = useState<BoardSnapshot[]>([]);
@@ -140,8 +140,8 @@ export function ReplayViewer() {
                 lastMove={snapshot.lastMove}
                 playerColor={viewAs}
                 isMyTurn={false}
-                theme={localStorage.getItem('chess_theme') ?? 'classic'}
-                boardTheme={(localStorage.getItem('chess_board_theme') ?? 'classic') as BoardTheme}
+                theme={theme}
+                boardTheme={boardTheme}
                 onMove={() => {}}
               />
               <ReviewArrows arrows={arrows} viewAs={viewAs} />
