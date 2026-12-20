@@ -146,7 +146,7 @@ export default function App() {
         />
       } />
       <Route path="/history" element={<HistoryPage username={username} variant={variant} />} />
-      <Route path="/history/:gameId" element={<ReplayViewer />} />
+      <Route path="/history/:gameId" element={<ReplayViewer theme={theme} boardTheme={boardTheme} />} />
       <Route path="/profile" element={<EloHistoryPage username={username} variant={variant} />} />
       <Route path="*" element={<Navigate to="/lobby" replace />} />
     </Routes>

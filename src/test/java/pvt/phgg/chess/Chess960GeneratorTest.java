@@ -56,7 +56,7 @@ class Chess960GeneratorTest {
                     lastRook = col;
                 }
                 case 'B' -> {
-                    if (col % 2 == 0) lightBishop = col; else darkBishop = col;
+                    if (col % 2 == 0) darkBishop = col; else lightBishop = col; // a1 is dark
                 }
                 case 'Q' -> queens++;
                 case 'N' -> knights++;

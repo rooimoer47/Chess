@@ -1,5 +1,6 @@
 import type { Piece as PieceType } from '../types';
 import { Piece } from './Piece';
+import { isLightSquare } from '../board';
 
 interface Props {
   row: number;
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export function Square({ row, col, piece, isSelected, isLegalTarget, isLastMove, isLegalDropTarget, isDraggingSource, theme, lightColor, darkColor, onMouseDown, onMouseEnter }: Readonly<Props>) {
-  const isLight = (row + col) % 2 === 0;
+  const isLight = isLightSquare(row, col);
 
   let background = isLight ? lightColor : darkColor;
   if (isLastMove)       background = isLight ? '#f6f669' : '#baca2b';

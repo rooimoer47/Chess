@@ -5,7 +5,7 @@ import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { ReviewArrows, type Arrow } from './ReviewArrows';
 import { ReviewPanel } from './ReviewPanel';
-import type { BoardTheme } from './ThemePicker';
+import type { BoardTheme, Theme } from './ThemePicker';
 import type { BoardSnapshot, Color, GameAnalysis } from '../types';
 import { BEST_COLOR, CLASSIFICATION_COLOR } from '../review';
 import { errorMessage } from '../errors';
@@ -15,7 +15,7 @@ const ANALYSIS_POLL_MS = 3000;
 // The server only reviews games with at least one move by each side.
 const MIN_PLIES_TO_ANALYSE = 2;
 
-export function ReplayViewer() {
+export function ReplayViewer({ theme, boardTheme }: Readonly<{ theme: Theme; boardTheme: BoardTheme }>) {
   const { gameId } = useParams<{ gameId: string }>();
   const navigate = useNavigate();
   const [snapshots, setSnapshots] = useState<BoardSnapshot[]>([]);
@@ -129,22 +129,34 @@ export function ReplayViewer() {
 
       {snapshot && (
         <div className="review-layout">
-          <div className="review-board-row">
-            {reviewed && (
-              <EvalBar evaluation={analysis.evals[index] ?? null} whiteToMove={index % 2 === 0} viewAs={viewAs} />
-            )}
-            <div className="board-wrap">
-              <Board
-                board={snapshot.board}
-                legalMoves={[]}
-                lastMove={snapshot.lastMove}
-                playerColor={viewAs}
-                isMyTurn={false}
-                theme={localStorage.getItem('chess_theme') ?? 'classic'}
-                boardTheme={(localStorage.getItem('chess_board_theme') ?? 'classic') as BoardTheme}
-                onMove={() => {}}
-              />
-              <ReviewArrows arrows={arrows} viewAs={viewAs} />
+          {/* Board and controls together, so both fit on screen without scrolling. */}
+          <div className="review-board-col">
+            <div className="review-board-row">
+              {reviewed && (
+                <EvalBar evaluation={analysis.evals[index] ?? null} whiteToMove={index % 2 === 0} viewAs={viewAs} />
+              )}
+              <div className="board-wrap">
+                <Board
+                  board={snapshot.board}
+                  legalMoves={[]}
+                  lastMove={snapshot.lastMove}
+                  playerColor={viewAs}
+                  isMyTurn={false}
+                  theme={theme}
+                  boardTheme={boardTheme}
+                  onMove={() => {}}
+                />
+                <ReviewArrows arrows={arrows} viewAs={viewAs} />
+              </div>
+            </div>
+            <div className="replay-controls">
+              <button type="button" title="First" onClick={() => goTo(0)}>⏮</button>
+              <button type="button" title="Previous" onClick={() => goTo(index - 1)}>⏪</button>
+              <button type="button" title={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(p => !p)}>
+                {playing ? '⏸' : '▶'}
+              </button>
+              <button type="button" title="Next" onClick={() => goTo(index + 1)}>⏩</button>
+              <button type="button" title="Last" onClick={() => goTo(total)}>⏭</button>
             </div>
           </div>
 
@@ -156,16 +168,6 @@ export function ReplayViewer() {
           )}
         </div>
       )}
-
-      <div className="replay-controls">
-        <button type="button" title="First" onClick={() => goTo(0)}>⏮</button>
-        <button type="button" title="Previous" onClick={() => goTo(index - 1)}>⏪</button>
-        <button type="button" title={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(p => !p)}>
-          {playing ? '⏸' : '▶'}
-        </button>
-        <button type="button" title="Next" onClick={() => goTo(index + 1)}>⏩</button>
-        <button type="button" title="Last" onClick={() => goTo(total)}>⏭</button>
-      </div>
 
       <ReviewStatus
         analysis={analysis}

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isLightSquare } from '../board';
 
 export const THEMES = ['classic'] as const;
 // 'generated' theme is hidden until better images are provided
@@ -30,7 +31,7 @@ function StaticBoard({ theme, boardTheme }: Readonly<{ theme: string; boardTheme
     <div className="board" style={{ cursor: 'default' }}>
       {rows.map(row =>
         cols.map(col => {
-          const isLight = (row + col) % 2 === 0;
+          const isLight = isLightSquare(row, col);
           const piece = pieceAt(row, col);
           return (
             <div

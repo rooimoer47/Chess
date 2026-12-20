@@ -8,9 +8,9 @@ interface StoredMove { fromRow: number; fromCol: number; toRow: number; toCol: n
 
 /**
  * Plays 1.e4 against the Random bot, waits for its reply, resigns, and opens the replay.
- * Returns the game id and the bot's reply as squares.
+ * Returns the player, the game id and the bot's reply as squares.
  */
-async function playShortGameAndOpenReplay(page: Page): Promise<{ gameId: string; reply: { from: string; to: string } }> {
+async function playShortGameAndOpenReplay(page: Page): Promise<{ username: string; gameId: string; reply: { from: string; to: string } }> {
   const username = uniqueUsername('review');
   await registerViaApi(page, username);
   await page.goto('/');
@@ -33,7 +33,7 @@ async function playShortGameAndOpenReplay(page: Page): Promise<{ gameId: string;
 
   const moves = await (await page.request.get(`/api/games/${gameId}/moves`)).json() as StoredMove[];
   const bot = moves[1];
-  return { gameId, reply: { from: square(bot.fromRow, bot.fromCol), to: square(bot.toRow, bot.toCol) } };
+  return { username, gameId, reply: { from: square(bot.fromRow, bot.fromCol), to: square(bot.toRow, bot.toCol) } };
 }
 
 /**
@@ -68,6 +68,19 @@ test('a replay is only visible to the players of the game', async ({ page }) => 
   await expect(page.getByText('Failed to load game')).toBeVisible();
   expect((await page.request.get(`/api/games/${gameId}/moves`)).status()).toBe(404);
   expect((await page.request.get(`/api/games/${gameId}/analysis`)).status()).toBe(404);
+});
+
+test('a replay uses the player\'s board theme', async ({ page }) => {
+  const { username } = await playShortGameAndOpenReplay(page);
+  const res = await page.request.put(`/api/users/${encodeURIComponent(username)}/preferences`, {
+    data: { theme: 'classic', colorPreference: 'WHITE', boardTheme: 'walnut' },
+  });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+
+  // Walnut: dark #7b4f2e, light #f2d9b0 (see BOARD_COLORS).
+  await expect(page.getByTestId('square-a1')).toHaveCSS('background-color', 'rgb(123, 79, 46)');
+  await expect(page.getByTestId('square-h1')).toHaveCSS('background-color', 'rgb(242, 217, 176)');
 });
 
 test('a review shows labels, arrows and the engine move', async ({ page }) => {
@@ -122,6 +135,40 @@ test('a review shows labels, arrows and the engine move', async ({ page }) => {
   await expect(page.getByTestId('review-panel')).toContainText('Best move');
   await expect(page.getByTestId('arrow-played')).toHaveAttribute('data-to', 'e4');
   await expect(page.getByTestId('arrow-best')).toHaveCount(0);
+});
+
+test('the whole board and the replay controls fit on screen without scrolling', async ({ page }) => {
+  const { gameId, reply } = await playShortGameAndOpenReplay(page);
+  // A finished review adds the comment panel and move list, which used to push the controls down.
+  // The list is only as tall as the game is long, so pad it out to a full-length game's worth.
+  const played = { from: reply.from, to: reply.to, uci: `${reply.from}${reply.to}` };
+  const moves = Array.from({ length: 60 }, (_, i) => {
+    const m = i === 1 ? played : { from: 'e2', to: 'e4', uci: 'e2e4' };
+    return { ply: i + 1, san: 'Move', ...m, classification: 'GOOD', bestSan: 'Move', bestUci: m.uci,
+      bestFrom: m.from, bestTo: m.to, line: ['Move'], comment: 'A comment long enough to wrap on a phone.' };
+  });
+  await page.route(`**/api/games/${gameId}/analysis`, route => route.fulfill({
+    json: {
+      status: 'DONE', positionsTotal: 61, positionsDone: 61,
+      evals: Array.from({ length: 61 }, () => ({ cp: 30, mate: null })),
+      moves,
+    },
+  }));
+
+  const screens = [
+    { name: 'phone', width: 390, height: 664 },
+    { name: 'phone landscape', width: 844, height: 390 },
+    { name: 'short laptop', width: 1280, height: 600 },
+  ];
+  for (const { name, width, height } of screens) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.getByTestId('move-list'), name).toBeVisible();
+    await expect(page.locator('.board'), name).toBeInViewport({ ratio: 1 });
+    for (const title of ['First', 'Previous', 'Play', 'Next', 'Last']) {
+      await expect(page.getByTitle(title), `${title} on ${name}`).toBeInViewport({ ratio: 1 });
+    }
+  }
 });
 
 test('an unanalysed game can be queued from the replay page', async ({ page }) => {

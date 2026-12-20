@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class InsufficientMaterialTest {
 
     // Coordinate system: row 0 = white back rank (rank 1), row 7 = black back rank (rank 8).
-    // Square color: (row + col) % 2 == 0 → light, 1 → dark.
+    // Square color: (row + col) % 2 == 0 → dark, 1 → light (a1 is dark).
 
     private static APiece[][] board(APiece... pieces) {
         APiece[][] b = new APiece[8][8];
@@ -62,8 +62,8 @@ class InsufficientMaterialTest {
 
     @Test
     void kingAndBishopVsKingAndBishopSameColor() {
-        // White bishop on a light square (0,0): (0+0)%2=0
-        // Black bishop on a light square (2,0): (2+0)%2=0 — same color
+        // White bishop on a dark square (0,0) = a1: (0+0)%2=0
+        // Black bishop on a dark square (2,0) = a3: (2+0)%2=0 — same color
         GameEngine engine = new GameEngine(board(wk(0,4), wb(0,0), bk(7,4), bb(2,0)), true);
         assertEquals(GameStatus.INSUFFICIENT_MATERIAL, engine.getStatus());
     }
@@ -72,8 +72,8 @@ class InsufficientMaterialTest {
 
     @Test
     void kingAndBishopVsKingAndBishopOppositeColor() {
-        // White bishop on a light square (0,0): (0+0)%2=0
-        // Black bishop on a dark square  (1,0): (1+0)%2=1 — different color
+        // White bishop on a dark square  (0,0) = a1: (0+0)%2=0
+        // Black bishop on a light square (1,0) = a2: (1+0)%2=1 — different color
         GameEngine engine = new GameEngine(board(wk(0,4), wb(0,0), bk(7,4), bb(1,0)), true);
         assertNotEquals(GameStatus.INSUFFICIENT_MATERIAL, engine.getStatus());
     }
