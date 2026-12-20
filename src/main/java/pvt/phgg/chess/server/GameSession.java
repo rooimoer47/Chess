@@ -20,7 +20,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import pvt.phgg.chess.server.bot.BotStrategy;
 import pvt.phgg.chess.server.bot.MinimaxBotStrategy;
@@ -65,6 +67,10 @@ public class GameSession {
     private boolean resigned = false;
     private boolean resignedWhite;
     private boolean drawAgreed = false;
+    // Who has offered a draw since their own last move; they can't offer again until they move.
+    private final Set<PlayerRole> drawOfferUsed = EnumSet.noneOf(PlayerRole.class);
+    // Whose offer is still unanswered. It stands until the other side answers it or moves.
+    private final Set<PlayerRole> openDrawOffers = EnumSet.noneOf(PlayerRole.class);
     private boolean rematchRequestedByWhite = false;
     private boolean rematchRequestedByBlack = false;
     private boolean timedOut = false;
@@ -268,6 +274,7 @@ public class GameSession {
         if (!botEnabled || !botStrategy.offersDraws()) return;
         if (ThreadLocalRandom.current().nextDouble() < 0.05) {
             WebSocketSession humanSession = botIsWhite ? blackSession : whiteSession;
+            openDrawOffers.add(roleFor(botIsWhite));
             sendTo(humanSession, ServerMessage.drawOffered());
         }
     }
@@ -437,7 +444,9 @@ public class GameSession {
         }
     }
 
-    public enum DrawOfferOutcome { ACCEPTED, DECLINED, SENT_TO_OPPONENT }
+    // BOT_DECIDES: the caller gets the bot's answer (BotDrawPolicy) and passes it to answerDrawOffer.
+    // ALREADY_OFFERED: this player has used their offer for this turn.
+    public enum DrawOfferOutcome { BOT_DECIDES, SENT_TO_OPPONENT, ALREADY_OFFERED }
 
     public enum RematchOutcome { WAITING, STARTED, OPPONENT_GONE }
 
@@ -498,32 +507,44 @@ public class GameSession {
         return isWhite ? rematchRequestedByWhite : rematchRequestedByBlack;
     }
 
-    @SuppressWarnings("java:S2245") // ThreadLocalRandom is fine for non-security game logic
     public synchronized DrawOfferOutcome offerDraw(boolean isWhite) throws IOException {
-        if (botEnabled) {
-            if (ThreadLocalRandom.current().nextBoolean()) {
-                drawAgreed = true;
-                if (gameRecorder != null && gameId != null) {
-                    gameRecorder.endGame(gameId, "DRAW_AGREED", null);
-                }
-                return DrawOfferOutcome.ACCEPTED;
-            }
-            return DrawOfferOutcome.DECLINED;
-        }
-        WebSocketSession opponent = isWhite ? blackSession : whiteSession;
-        sendTo(opponent, ServerMessage.drawOffered());
+        if (!drawOfferUsed.add(roleFor(isWhite))) return DrawOfferOutcome.ALREADY_OFFERED;
+        openDrawOffers.add(roleFor(isWhite));
+        if (botEnabled) return DrawOfferOutcome.BOT_DECIDES;
+        sendTo(isWhite ? blackSession : whiteSession, ServerMessage.drawOffered());
         return DrawOfferOutcome.SENT_TO_OPPONENT;
     }
 
-    public synchronized void acceptDraw() {
+    // Answers the other side's draw offer. Does nothing if they have none open, so a client can't
+    // force a draw by accepting an offer nobody made.
+    public synchronized void answerDrawOffer(boolean isWhite, boolean accept) throws IOException {
+        if (isGameOver() || !openDrawOffers.remove(roleFor(!isWhite))) return;
+        if (!accept) {
+            sendDrawDeclinedTo(!isWhite);
+            return;
+        }
         drawAgreed = true;
         if (gameRecorder != null && gameId != null) {
             gameRecorder.endGame(gameId, "DRAW_AGREED", null);
         }
+        broadcastBoardState();
+    }
+
+    public synchronized boolean hasOpenDrawOffer(boolean isWhite) {
+        return openDrawOffers.contains(roleFor(isWhite));
     }
 
     public synchronized void sendDrawDeclinedTo(boolean isWhite) throws IOException {
         sendTo(isWhite ? whiteSession : blackSession, ServerMessage.drawDeclined());
+    }
+
+    // The current position, for the engine.
+    public synchronized String toEpd() {
+        return FenSerializer.toEpd(engine, CHESS960.equals(variant));
+    }
+
+    private static PlayerRole roleFor(boolean isWhite) {
+        return isWhite ? PlayerRole.WHITE : PlayerRole.BLACK;
     }
 
     public synchronized MoveResult applyMove(Position from, Position to) {
@@ -537,6 +558,8 @@ public class GameSession {
         MoveResult result = engine.applyMove(from, to);
 
         if (result.isValid()) {
+            drawOfferUsed.remove(roleFor(wasWhiteTurn));
+            openDrawOffers.remove(roleFor(!wasWhiteTurn));
             lastMove = new LastMoveDto(from.getRow(), from.getCol(), to.getRow(), to.getCol());
             if (targetPiece.isPositionOccupied()) {
                 recordCapture(movingPiece.isWhite(), targetPiece.getPieceType());

@@ -9,9 +9,9 @@
 // other game, so the two bots play each other using the code that runs in
 // production, opening book included.
 //
-// Bot draw offers are ignored. The server's bots offer a draw at random (5% a
-// move) and accept one on a coin toss, so passing them on would end most games
-// in an agreed draw that says nothing about strength. Games still end in draws
+// Bot draw offers are ignored. The Random bot offers a draw at random (5% a
+// move), whatever the position, so passing its offers on would end games in an
+// agreed draw that says nothing about strength. Games still end in draws
 // by stalemate, repetition, the fifty-move rule and insufficient material.
 //
 //   node tournament/tournament.mjs --url http://127.0.0.1:8080 [--url ...]
@@ -505,7 +505,7 @@ function renderHtml(data, remaining) {
     <thead><tr><th>Ending</th><th class="num">Games</th><th class="num">Share</th></tr></thead>
     <tbody>${reasonRows}</tbody>
   </table></div>
-  <p class="note">Draw offers are ignored: the bots offer and accept them at random, not on the position.
+  <p class="note">Draw offers are ignored: the Random bot makes them at random, not on the position.
     A game still going after ${MAX_PLIES} plies is scored a draw; the game list shows the material balance it stopped at.</p>
 
   <details>

@@ -40,6 +40,8 @@ export interface GameState {
   statusMessage: string | null;
   drawOfferedByOpponent: boolean;
   drawOfferPending: boolean;
+  // One offer per turn: set by offering, cleared by our next move.
+  drawOfferUsed: boolean;
   // waiting: we asked and the opponent hasn't answered; offered: the opponent asked us;
   // declined: the opponent said no to our request.
   rematchState: null | 'waiting' | 'offered' | 'declined';
@@ -64,6 +66,7 @@ export function useChessSocket(botType = '', colorPreference = 'RANDOM', gameId:
     statusMessage: null,
     drawOfferedByOpponent: false,
     drawOfferPending: false,
+    drawOfferUsed: false,
     rematchState: null,
     waitSeconds: null,
   });
@@ -134,6 +137,8 @@ export function useChessSocket(botType = '', colorPreference = 'RANDOM', gameId:
               legalMoves: msg.status === 'CHECKMATE' || msg.status === 'STALEMATE' || msg.status === 'RESIGNED' || msg.status === 'THREEFOLD_REPETITION' || msg.status === 'FIFTY_MOVE_RULE' || msg.status === 'INSUFFICIENT_MATERIAL' || msg.status === 'DRAW_AGREED' || msg.status === 'TIMEOUT' ? [] : msg.legalMoves,
               drawOfferedByOpponent: false,
               drawOfferPending: false,
+              // The turn passing from us to the opponent means we moved.
+              drawOfferUsed: s.drawOfferUsed && !(s.currentTurn === s.playerColor && msg.currentTurn !== s.playerColor),
               lastMove: msg.lastMove ?? null,
               capturedByWhite: msg.capturedByWhite,
               capturedByBlack: msg.capturedByBlack,
@@ -188,6 +193,7 @@ export function useChessSocket(botType = '', colorPreference = 'RANDOM', gameId:
               statusMessage: null,
               drawOfferedByOpponent: false,
               drawOfferPending: false,
+              drawOfferUsed: false,
               rematchState: null,
               waitSeconds: null,
             });
@@ -228,7 +234,7 @@ export function useChessSocket(botType = '', colorPreference = 'RANDOM', gameId:
 
   const sendDrawOffer = useCallback(() => {
     wsRef.current?.send(JSON.stringify({ type: 'OFFER_DRAW' }));
-    setState(s => ({ ...s, drawOfferPending: true }));
+    setState(s => ({ ...s, drawOfferPending: true, drawOfferUsed: true }));
   }, []);
 
   const sendDrawResponse = useCallback((accept: boolean) => {

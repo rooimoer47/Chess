@@ -190,6 +190,7 @@ function ChessGame({ username, botType, colorPreference, theme, boardTheme, vari
     sendDrawResponse,
     drawOfferedByOpponent,
     drawOfferPending,
+    drawOfferUsed,
     rematchState,
     sendRematchRequest,
     sendRematchDecline,
@@ -281,7 +282,8 @@ function ChessGame({ username, botType, colorPreference, theme, boardTheme, vari
         {!isGameOver && (
           <>
             <button type="button" className="draw-btn" onClick={sendDrawOffer}
-              disabled={drawOfferPending || drawOfferedByOpponent}>
+              disabled={drawOfferUsed || drawOfferedByOpponent}
+              title={drawOfferUsed ? 'You can offer a draw once per turn' : undefined}>
               {drawOfferPending ? 'Draw offered…' : 'Offer Draw'}
             </button>
             <button type="button" className="resign-btn" onClick={sendResign}>Resign</button>
