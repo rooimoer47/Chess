@@ -137,6 +137,40 @@ test('a review shows labels, arrows and the engine move', async ({ page }) => {
   await expect(page.getByTestId('arrow-best')).toHaveCount(0);
 });
 
+test('the whole board and the replay controls fit on screen without scrolling', async ({ page }) => {
+  const { gameId, reply } = await playShortGameAndOpenReplay(page);
+  // A finished review adds the comment panel and move list, which used to push the controls down.
+  // The list is only as tall as the game is long, so pad it out to a full-length game's worth.
+  const played = { from: reply.from, to: reply.to, uci: `${reply.from}${reply.to}` };
+  const moves = Array.from({ length: 60 }, (_, i) => {
+    const m = i === 1 ? played : { from: 'e2', to: 'e4', uci: 'e2e4' };
+    return { ply: i + 1, san: 'Move', ...m, classification: 'GOOD', bestSan: 'Move', bestUci: m.uci,
+      bestFrom: m.from, bestTo: m.to, line: ['Move'], comment: 'A comment long enough to wrap on a phone.' };
+  });
+  await page.route(`**/api/games/${gameId}/analysis`, route => route.fulfill({
+    json: {
+      status: 'DONE', positionsTotal: 61, positionsDone: 61,
+      evals: Array.from({ length: 61 }, () => ({ cp: 30, mate: null })),
+      moves,
+    },
+  }));
+
+  const screens = [
+    { name: 'phone', width: 390, height: 664 },
+    { name: 'phone landscape', width: 844, height: 390 },
+    { name: 'short laptop', width: 1280, height: 600 },
+  ];
+  for (const { name, width, height } of screens) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    await expect(page.getByTestId('move-list'), name).toBeVisible();
+    await expect(page.locator('.board'), name).toBeInViewport({ ratio: 1 });
+    for (const title of ['First', 'Previous', 'Play', 'Next', 'Last']) {
+      await expect(page.getByTitle(title), `${title} on ${name}`).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test('an unanalysed game can be queued from the replay page', async ({ page }) => {
   const { gameId } = await playShortGameAndOpenReplay(page);
   let queued = false;

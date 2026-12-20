@@ -129,22 +129,34 @@ export function ReplayViewer({ theme, boardTheme }: Readonly<{ theme: Theme; boa
 
       {snapshot && (
         <div className="review-layout">
-          <div className="review-board-row">
-            {reviewed && (
-              <EvalBar evaluation={analysis.evals[index] ?? null} whiteToMove={index % 2 === 0} viewAs={viewAs} />
-            )}
-            <div className="board-wrap">
-              <Board
-                board={snapshot.board}
-                legalMoves={[]}
-                lastMove={snapshot.lastMove}
-                playerColor={viewAs}
-                isMyTurn={false}
-                theme={theme}
-                boardTheme={boardTheme}
-                onMove={() => {}}
-              />
-              <ReviewArrows arrows={arrows} viewAs={viewAs} />
+          {/* Board and controls together, so both fit on screen without scrolling. */}
+          <div className="review-board-col">
+            <div className="review-board-row">
+              {reviewed && (
+                <EvalBar evaluation={analysis.evals[index] ?? null} whiteToMove={index % 2 === 0} viewAs={viewAs} />
+              )}
+              <div className="board-wrap">
+                <Board
+                  board={snapshot.board}
+                  legalMoves={[]}
+                  lastMove={snapshot.lastMove}
+                  playerColor={viewAs}
+                  isMyTurn={false}
+                  theme={theme}
+                  boardTheme={boardTheme}
+                  onMove={() => {}}
+                />
+                <ReviewArrows arrows={arrows} viewAs={viewAs} />
+              </div>
+            </div>
+            <div className="replay-controls">
+              <button type="button" title="First" onClick={() => goTo(0)}>⏮</button>
+              <button type="button" title="Previous" onClick={() => goTo(index - 1)}>⏪</button>
+              <button type="button" title={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(p => !p)}>
+                {playing ? '⏸' : '▶'}
+              </button>
+              <button type="button" title="Next" onClick={() => goTo(index + 1)}>⏩</button>
+              <button type="button" title="Last" onClick={() => goTo(total)}>⏭</button>
             </div>
           </div>
 
@@ -156,16 +168,6 @@ export function ReplayViewer({ theme, boardTheme }: Readonly<{ theme: Theme; boa
           )}
         </div>
       )}
-
-      <div className="replay-controls">
-        <button type="button" title="First" onClick={() => goTo(0)}>⏮</button>
-        <button type="button" title="Previous" onClick={() => goTo(index - 1)}>⏪</button>
-        <button type="button" title={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(p => !p)}>
-          {playing ? '⏸' : '▶'}
-        </button>
-        <button type="button" title="Next" onClick={() => goTo(index + 1)}>⏩</button>
-        <button type="button" title="Last" onClick={() => goTo(total)}>⏭</button>
-      </div>
 
       <ReviewStatus
         analysis={analysis}

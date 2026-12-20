@@ -764,14 +764,25 @@ body {
   gap: 16px;
 }
 
+.review-board-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
 .review-board-row {
   display: flex;
   gap: 6px;
 }
 
-/* Leave room for the eval bar beside the board on narrow screens. */
+/*
+ * Leave room for the eval bar beside the board on narrow screens, and keep the board short enough
+ * that the nav bar, board and controls fit on screen together (~130px besides the board).
+ */
 .review-board-row .board {
-  width: min(576px, 100vw - 40px);
+  width: min(576px, 100vw - 40px, 100vh - 130px);
+  width: min(576px, 100vw - 40px, 100dvh - 130px);
 }
 
 .board-wrap {
