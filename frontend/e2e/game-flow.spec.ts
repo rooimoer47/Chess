@@ -85,9 +85,10 @@ test('a draw offer can be declined, and an accepted one ends the game as a draw'
     await black.getByRole('button', { name: 'Decline' }).click();
     await expect(black.locator('.draw-offer-bar')).toHaveCount(0);
     await expect(white.locator('.status-message')).toHaveText('Draw offer declined.');
-    await expect(white.getByRole('button', { name: 'Offer Draw' })).toBeEnabled();
+    // One offer per turn.
+    await expect(white.getByRole('button', { name: 'Offer Draw' })).toBeDisabled();
 
-    // Play goes on after a declined offer.
+    // Play goes on after a declined offer, and having moved, White may offer again.
     await play(white, 'e2', 'e4');
 
     await white.getByRole('button', { name: 'Offer Draw' }).click();

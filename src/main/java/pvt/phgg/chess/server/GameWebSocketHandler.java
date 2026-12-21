@@ -11,6 +11,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import pvt.phgg.chess.MoveResult;
 import pvt.phgg.chess.Position;
 import pvt.phgg.chess.PromotionChoice;
+import pvt.phgg.chess.server.bot.BotDrawPolicy;
 import pvt.phgg.chess.server.dto.ClientMessage;
 import pvt.phgg.chess.server.dto.ServerMessage;
 import pvt.phgg.chess.server.user.UserService;
@@ -25,11 +26,14 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     private final GameSessionManager sessionManager;
     private final ObjectMapper objectMapper;
     private final UserService userService;
+    private final BotDrawPolicy botDrawPolicy;
 
-    public GameWebSocketHandler(GameSessionManager sessionManager, ObjectMapper objectMapper, UserService userService) {
+    public GameWebSocketHandler(GameSessionManager sessionManager, ObjectMapper objectMapper,
+                                UserService userService, BotDrawPolicy botDrawPolicy) {
         this.sessionManager = sessionManager;
         this.objectMapper = objectMapper;
         this.userService = userService;
+        this.botDrawPolicy = botDrawPolicy;
     }
 
     @Override
@@ -98,6 +102,13 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
         if (role == null) {
             sendTo(ws, ServerMessage.error("Not a player in this game."));
+            return;
+        }
+
+        // A move or resignation sent while a bot was still considering a draw offer arrives after the
+        // bot's answer; it must not change a game that ended as a draw.
+        if (session.isGameOver() && !msg.type().startsWith("REMATCH_")) {
+            session.sendError(ws, "Game is over.");
             return;
         }
 
@@ -172,24 +183,29 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             session.sendError(ws, "Game not started.");
             return;
         }
+        if (findPromotionPawn(session, role) != null) {
+            // Half-way through a move there is no legal position to evaluate.
+            session.sendError(ws, "Choose a promotion piece first.");
+            return;
+        }
         boolean isWhite = role == PlayerRole.WHITE;
-        GameSession.DrawOfferOutcome outcome = session.offerDraw(isWhite);
-        switch (outcome) {
-            case ACCEPTED -> session.broadcastBoardState();
-            case DECLINED -> session.sendDrawDeclinedTo(isWhite);
+        switch (session.offerDraw(isWhite)) {
+            case BOT_DECIDES -> {
+                boolean accepted = botDrawPolicy.acceptsDraw(
+                        session.toEpd(), "CHESS960".equals(session.getVariant()), !isWhite);
+                session.answerDrawOffer(!isWhite, accepted);
+            }
             case SENT_TO_OPPONENT -> { /* offer forwarded; no further action needed on this side */ }
+            case ALREADY_OFFERED -> {
+                // The button is disabled after an offer, but a page reload forgets that. Unless the
+                // earlier offer is still waiting for an answer, this one is declined.
+                if (!session.hasOpenDrawOffer(isWhite)) session.sendDrawDeclinedTo(isWhite);
+            }
         }
     }
 
     private void handleRespondDraw(GameSession session, PlayerRole role, ClientMessage msg) throws IOException {
-        boolean isWhite = role == PlayerRole.WHITE;
-        if (Boolean.TRUE.equals(msg.accept())) {
-            session.acceptDraw();
-            session.broadcastBoardState();
-        } else {
-            // Notify the offeror (the other player) that the draw was declined
-            session.sendDrawDeclinedTo(!isWhite);
-        }
+        session.answerDrawOffer(role == PlayerRole.WHITE, Boolean.TRUE.equals(msg.accept()));
     }
 
     private void handlePromotion(WebSocketSession ws, GameSession session, PlayerRole role, ClientMessage msg) throws IOException {
